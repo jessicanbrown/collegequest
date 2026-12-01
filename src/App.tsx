@@ -16,13 +16,6 @@ import {
   resolveSemesterChoice,
   useSupplyItem,
 } from './game/engine';
-import {
-  clearSavedRun,
-  loadMutePreference,
-  loadSavedRun,
-  saveMutePreference,
-  saveRun,
-} from './game/storage';
 import { GameState, MajorId, MiniGameResult, SupplyKey } from './game/types';
 
 function checkAutostart(): boolean {
@@ -32,14 +25,9 @@ function checkAutostart(): boolean {
 }
 
 export default function App() {
-  const [initialSaved] = useState(() => (checkAutostart() ? null : loadSavedRun()));
-
   const [gameState, setGameState] = useState<GameState>(() => {
     if (checkAutostart()) {
       return createInitialRunState('Alex', 'undecided', ['Sam', 'Jordan', 'Taylor'], true);
-    }
-    if (initialSaved) {
-      return initialSaved.gameState;
     }
     return {
       ...createInitialRunState('Alex', 'undecided', ['Sam', 'Jordan', 'Taylor'], false),
@@ -47,19 +35,13 @@ export default function App() {
     };
   });
 
-  const [muted, setMuted] = useState<boolean>(() => {
-    const savedMuted = loadMutePreference();
-    retroAudio.setMuted(savedMuted);
-    return savedMuted;
-  });
+  const [muted, setMuted] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>(
-    () =>
-      initialSaved?.statusMessage ||
-      'Welcome to campus! Choose your strategy for this semester.'
+    'Welcome to campus! Choose your strategy for this semester.'
   );
   const [showMidGameStore, setShowMidGameStore] = useState(false);
 
-  // Mirror game state to document.body.dataset.state & auto-save active progress
+  // Mirror game state to document.body.dataset.state
   useEffect(() => {
     const mapped =
       gameState.phase === 'title'
@@ -68,13 +50,11 @@ export default function App() {
         ? 'gameover'
         : 'playing';
     document.body.dataset.state = mapped;
-    saveRun(gameState, statusMessage);
-  }, [gameState, statusMessage]);
+  }, [gameState.phase]);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = retroAudio.toggleMute();
     setMuted(nextMuted);
-    saveMutePreference(nextMuted);
   }, []);
 
   // Global [M] mute shortcut
@@ -203,16 +183,14 @@ export default function App() {
     setStatusMessage(result.summary);
   };
 
-  const handlePlayAgain = useCallback(() => {
+  const handlePlayAgain = () => {
     retroAudio.playClick();
-    clearSavedRun();
     setShowMidGameStore(false);
-    setStatusMessage('Welcome to campus! Choose your strategy for this semester.');
     setGameState({
       ...createInitialRunState('Alex', 'undecided', ['Sam', 'Jordan', 'Taylor'], false),
       phase: 'setup',
     });
-  }, []);
+  };
 
   // --- PHASE ROUTING ---
   if (gameState.phase === 'title') {
@@ -276,7 +254,6 @@ export default function App() {
           state={gameState}
           muted={muted}
           onToggleMute={handleToggleMute}
-          onResetRun={handlePlayAgain}
         />
 
         {/* Main Terminal Body: Narrative + Actions + Trail Log */}
