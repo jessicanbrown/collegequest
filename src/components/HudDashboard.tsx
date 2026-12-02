@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { MAJORS, SEMESTERS } from '../game/data';
 import { GameState } from '../game/types';
 
@@ -6,7 +6,6 @@ interface HudDashboardProps {
   state: GameState;
   muted: boolean;
   onToggleMute: () => void;
-  onResetRun: () => void;
 }
 
 function PixelBar({ value, warnBelow = 30 }: { value: number; warnBelow?: number }) {
@@ -34,25 +33,17 @@ export const HudDashboard: React.FC<HudDashboardProps> = ({
   state,
   muted,
   onToggleMute,
-  onResetRun,
 }) => {
-  const [confirmReset, setConfirmReset] = useState(false);
   const semDef = SEMESTERS[state.semester - 1];
   const major = MAJORS[state.majorId];
   const isGpaLow = state.gpa < 2.0;
-
-  useEffect(() => {
-    if (!confirmReset) return;
-    const t = window.setTimeout(() => setConfirmReset(false), 3500);
-    return () => window.clearTimeout(t);
-  }, [confirmReset]);
 
   return (
     <section
       aria-label="Student Status Dashboard"
       className="crt-frame p-3 sm:p-4 bg-black space-y-3"
     >
-      {/* Top Line: Student Identity & Utility Controls */}
+      {/* Top Line: Student Identity & Audio Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#198019] pb-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-lg">
           <span className="font-pixel text-xs text-[#FFB000]">{state.playerName}</span>
@@ -60,7 +51,7 @@ export const HudDashboard: React.FC<HudDashboardProps> = ({
           <span className="text-[#33FF33]">Group: {state.dormmates.join(', ')}</span>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-3">
           {state.onProbation && (
             <span className="font-pixel text-[10px] text-[#FFB000] animate-pixel-blink">
               [ACADEMIC PROBATION]
@@ -71,22 +62,6 @@ export const HudDashboard: React.FC<HudDashboardProps> = ({
               [DORM PLAGUE]
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              if (!confirmReset) {
-                setConfirmReset(true);
-              } else {
-                setConfirmReset(false);
-                onResetRun();
-              }
-            }}
-            className={`px-2.5 py-1 font-pixel text-[10px] whitespace-nowrap shrink-0 ${
-              confirmReset ? 'pixel-btn-amber' : 'pixel-btn'
-            }`}
-          >
-            {confirmReset ? 'CONFIRM RESET?' : 'NEW QUEST'}
-          </button>
           <button
             type="button"
             onClick={onToggleMute}
