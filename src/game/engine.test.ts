@@ -9,6 +9,25 @@ import {
   resolveSemesterChoice,
   useSupplyItem,
 } from './engine';
+import {
+  clearSavedRun,
+  loadSavedRun,
+  saveRun,
+  StorageLike,
+} from './storage';
+
+function createMemoryStorage(): StorageLike {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+    removeItem: (k) => {
+      map.delete(k);
+    },
+  };
+}
 
 test('bookstore purchases deduct cash and reject unaffordable buys', () => {
   const initial = createInitialRunState('Ada', 'art', ['Sam', 'Jo', 'Kai']);
@@ -116,4 +135,33 @@ test('mini-game reward updates cash, gpa, and locks repeat in same semester', ()
   assert.equal(next.cash, state.cash + 45);
   assert.equal(next.gpa, 3.3);
   assert.equal(next.miniGamePlayedThisSemester, true);
+});
+
+test('storage saves, restores, handles minigame safely, and clears runs', () => {
+  const storage = createMemoryStorage();
+  const state = {
+    ...createInitialRunState('Zoe', 'cs', ['Kim', 'Leo', 'Mia'], true),
+    semester: 4,
+    cash: 275,
+    phase: 'minigame' as const,
+  };
+
+  saveRun(state, 'Spring Break week!', storage);
+  const restored = loadSavedRun(storage);
+  assert.ok(restored);
+  assert.equal(restored.gameState.playerName, 'Zoe');
+  assert.equal(restored.gameState.semester, 4);
+  assert.equal(restored.gameState.cash, 275);
+  // Transient minigame phase safely restores to playing
+  assert.equal(restored.gameState.phase, 'playing');
+  assert.equal(restored.statusMessage, 'Spring Break week!');
+
+  // Corrupted JSON returns null safely
+  storage.setItem('college_quest_save_v1', '{bad json');
+  assert.equal(loadSavedRun(storage), null);
+
+  // Clearing removes save
+  saveRun(state, 'Saved', storage);
+  clearSavedRun(storage);
+  assert.equal(loadSavedRun(storage), null);
 });
